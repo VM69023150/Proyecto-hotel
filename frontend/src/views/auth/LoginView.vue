@@ -3,7 +3,7 @@ import { ref } from "vue";
 import { useRoute, useRouter } from "vue-router"
 import { login, getUserProfile } from "../../services/authService";
 import PasswordInput from "../../components/form/PasswordInput.vue"; 
-import logo from "../../assets/img/logo.png"
+import logo from "../../assets/img/login-logo.jpg"
 
 
 const router = useRouter();

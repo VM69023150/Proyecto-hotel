@@ -6,7 +6,7 @@ const site = ref({});
 const isLoading = ref(true);
 const mobileMenuOpen = ref(false);
 
-const base = import.meta.env.VITE_BACKEND_URL || ``;
+const base = import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000';
 
 //Menu de respaldo alineado a mis rutas del router en caso de que site.menu no venga definido
 const menuItems = computed(() => {

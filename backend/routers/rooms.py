@@ -16,7 +16,7 @@ router = APIRouter(
 @router.get("/", response_model=List[RoomResponse])
 def list_rooms(
     skip: int = 0,
-    limit: int = 100,
+    limit: Optional[int] = None,
     status_filter: Optional[str] = None,
     type_filter: Optional[str] = None,
     db: Session = Depends(get_bd)

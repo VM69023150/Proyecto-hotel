@@ -17,6 +17,8 @@ def _get_or_create_config(db:Session) -> SiteConfig:
     if not config:
         config = SiteConfig(
             hotel_name = "ADSO Hotel",
+            address = "Barrio El Prado, frente a la Iglesia Señor de los Milagros, Puerto Asís, Putumayo",
+            google_maps_embed = "https://maps.google.com/maps?q=Iglesia+Se%C3%B1or+de+los+Milagros+Barrio+El+Prado+Puerto+As%C3%ADs+Putumayo&t=&z=17&ie=UTF8&iwloc=&output=embed",
             menu = [
                 {"title":"Inicio", "path":"/" },
                 {"title":"Habitaciones", "path":"/rooms" },

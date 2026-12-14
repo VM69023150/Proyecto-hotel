@@ -65,6 +65,21 @@ const routes = [
                 name: 'admin-rooms',
                 component: () => import('../views/admin/RoomsView.vue')
             },
+            {
+                path: 'gallery',
+                name: 'admin-gallery',
+                component: () => import('../views/admin/GalleryAdminView.vue')
+            },
+            {
+                path: 'reservations',
+                name: 'admin-reservations',
+                component: () => import('../views/admin/ReservationsView.vue')
+            },
+            {
+                path: 'users',
+                name: 'admin-users',
+                component: () => import('../views/admin/UsersView.vue')
+            },
         ]
     }
 ];

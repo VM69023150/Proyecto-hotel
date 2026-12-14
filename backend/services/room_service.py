@@ -6,7 +6,7 @@ from services.media_service import delete_image
 def get_rooms(
         db: Session,
         skip: int = 0,
-        limit: int = 100,
+        limit: Optional[int] = None,
         status: Optional[str] = None,
         room_type: Optional[str] = None,
 ):
@@ -17,7 +17,12 @@ def get_rooms(
     if room_type:
         query = query.filter(Room.type.ilike(f"%{room_type}%"))
 
-    return query.order_by(Room.room_number.asc()).offset(skip).limit(limit).all()
+    query = query.order_by(Room.room_number.asc())
+    if skip:
+        query = query.offset(skip)
+    if limit is not None:
+        query = query.limit(limit)
+    return query.all()
 
 def get_room_by_id(db: Session, room_id: int):
     return db.query(Room).filter(Room.id == room_id).first()

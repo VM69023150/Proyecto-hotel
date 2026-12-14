@@ -13,7 +13,7 @@ const errorMessage = ref("");
 
 const form = ref({
     names: "",
-    surnames: "",
+    surname: "",
     document_type: "CC",
     document_number: "",
     email: "",
@@ -30,7 +30,7 @@ const passwordsMatch = computed(()=>{
 const isFormInvalid = computed(()=>{
     return (
         !form.value.names.trim() || 
-        !form.value.surnames.trim() || 
+        !form.value.surname.trim() || 
         !form.value.document_type.trim() || 
         !form.value.document_number.trim() || 
         !form.value.email.trim() || 
@@ -52,7 +52,7 @@ const handleRegister = async ()=>{
         await register({
             ...form.value,
             names: form.value.names.trim(),
-            surnames: form.value.surnames.trim(),
+            surname: form.value.surname.trim(),
             document_number: form.value.document_number.trim(),
             email: form.value.email.trim(),
         });
@@ -98,7 +98,7 @@ const handleRegister = async ()=>{
                         v-model="form.names"
                         type="text"
                         placeholder="Juan"
-                        :disable="isLoading"
+                        :disabled="isLoading"
                         required
                         class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200 disabled:bg-slate-100"
                     />
@@ -108,10 +108,10 @@ const handleRegister = async ()=>{
                         Apellidos
                     </label>
                     <input
-                        v-model="form.surnames"
+                        v-model="form.surname"
                         type="text"
                         placeholder="Pérez"
-                        :disable="isLoading"
+                        :disabled="isLoading"
                         required
                         class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200 disabled:bg-slate-100"
                     />
@@ -125,7 +125,7 @@ const handleRegister = async ()=>{
                     </label>
                     <select
                         v-model="form.document_type"
-                        :disable="isLoading"
+                        :disabled="isLoading"
                         required
                         class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200 disabled:bg-slate-100"
                     >
@@ -144,7 +144,7 @@ const handleRegister = async ()=>{
                         v-model="form.document_number"
                         type="text"
                         placeholder="12345678"
-                        :disable="isLoading"
+                        :disabled="isLoading"
                         required
                         class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200 disabled:bg-slate-100"
                     />
@@ -159,7 +159,7 @@ const handleRegister = async ()=>{
                     v-model="form.email"
                     type="email"
                     placeholder="juan.perez@correo.com"
-                    :disable="isLoading"
+                    :disabled="isLoading"
                     required
                     class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200 disabled:bg-slate-100"
                 />
@@ -194,7 +194,7 @@ const handleRegister = async ()=>{
             <!--Boton-->
             <button
                 type="submit"
-                :disable="isLoading || isFormInvalid"
+                :disabled="isLoading || isFormInvalid"
                 class="w-full flex items-center justify-center gap-2 rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
             >
                 <i v-if="isLoading" class="fa-solid fa-circle-notch fa-spin"></i>

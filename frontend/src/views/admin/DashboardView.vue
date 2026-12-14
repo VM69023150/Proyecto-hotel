@@ -15,7 +15,7 @@ const modules = [
         title:"Reservas",
         description:"Administrar reservas y huespedes",
         icon: "fa-solid fa-calendar-check",
-        route: "/admin/reservetions",
+        route: "/admin/reservations",
         accentBg: "bg-emerald-100 text-emerald-600 group-hover: bg-emerald-600 group-hover: text-white"
     },
         {

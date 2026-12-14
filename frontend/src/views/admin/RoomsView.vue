@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
 import Swal from 'sweetalert2';
 import {fetchRooms, createRoom, updateRoom, deleteRoom, uploadRoomsImages} from "../../services/roomService";
 
@@ -12,6 +12,8 @@ const isUploading = ref(false);
 //filtros
 const searchQuery = ref("");
 const statusFilter = ref("");
+const PAGE_SIZE = 6;
+const visibleCount = ref(PAGE_SIZE);
 
 //Modal y formulario
 const isModalOpen = ref(false);
@@ -19,6 +21,11 @@ const isEditing = ref(false);
 const currentRoomId = ref(null);
 const newAmenity = ref("");
 const fileInput = ref(null);
+
+//Modal de detalles
+const isDetailModalOpen = ref(false);
+const selectedRoom = ref(null);
+const selectedDetailImage = ref("");
 
 const defaultForm = ()=> ({
     room_number:"",
@@ -74,6 +81,18 @@ const filteredRooms = computed(()=>{
     });
 });
 
+const visibleRooms = computed(() => filteredRooms.value.slice(0, visibleCount.value));
+const hasMoreRooms = computed(() => visibleCount.value < filteredRooms.value.length);
+const remainingRooms = computed(() => filteredRooms.value.length - visibleCount.value);
+
+const loadMoreRooms = () => {
+    visibleCount.value += PAGE_SIZE;
+};
+
+watch([searchQuery, statusFilter], () => {
+    visibleCount.value = PAGE_SIZE;
+});
+
 const loadRooms = async () => {
     isLoading.value = true;
     try {
@@ -118,6 +137,18 @@ const openEditModal = (room) => {
 const closeModal = () => {
     if(isSaving.value || isUploading.value) return;
     isModalOpen.value = false
+};
+
+const openDetailModal = (room) => {
+    selectedRoom.value = room;
+    selectedDetailImage.value = Array.isArray(room.images) && room.images.length > 0 ? room.images[0] : "";
+    isDetailModalOpen.value = true;
+};
+
+const closeDetailModal = () => {
+    isDetailModalOpen.value = false;
+    selectedRoom.value = null;
+    selectedDetailImage.value = "";
 };
 
 const addAmenity = () => {
@@ -345,7 +376,7 @@ onMounted(()=>{
                     </thead>
                     <tbody class="divide-y divide-slate-100 text-sm">
                         <tr
-                            v-for="room in filteredRooms"
+                            v-for="room in visibleRooms"
                             :key="room.id"
                             class="hover:bh-slate-50/80 transition-colors"
                         >
@@ -395,6 +426,15 @@ onMounted(()=>{
                             <td class="py-3 px-4 text-right space-x-2 whitespace-nowrap">
                                 <button
                                     type="button"
+                                    @click="openDetailModal(room)"
+                                    class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:text-white hover:bg-slate-700 transition-colors p-2"
+                                    title="Ver detalles"
+                                    aria-label="Ver detalles"
+                                >
+                                    <i class="fa-solid fa-eye"></i>
+                                </button>
+                                <button
+                                    type="button"
                                     @click="openEditModal(room)"
                                     class="inline-flex items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sky-600 hover:text-white hover:bg-sky-600 transition-colors p-2"
                                     title="Editar Habitacion"
@@ -413,6 +453,21 @@ onMounted(()=>{
                         </tr>
                     </tbody>
                 </table>
+            </div>
+            <!--Pie de tabla y boton Cargar mas-->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-3.5">
+                <p class="text-xs font-medium text-slate-500">
+                    Mostrando <span class="font-semibold text-slate-700">{{ visibleRooms.length }}</span> de <span class="font-semibold text-slate-700">{{ filteredRooms.length }}</span> habitaciones
+                </p>
+                <button
+                    v-if="hasMoreRooms"
+                    type="button"
+                    @click="loadMoreRooms"
+                    class="inline-flex items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-600 hover:text-white transition-colors"
+                >
+                    <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                    <span>Cargar más ({{ remainingRooms }} {{ remainingRooms === 1 ? "restante" : "restantes" }})</span>
+                </button>
             </div>
         </div>
         <!--modal crear/editar habitaciones-->
@@ -628,6 +683,146 @@ onMounted(()=>{
                         </div>
                     </div>
                 </form>
+            </div>
+        </div>
+        <!--modal ver detalles de habitacion-->
+        <div
+            v-if="isDetailModalOpen && selectedRoom"
+            @click.self="closeDetailModal"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 overflow-y-auto"
+        >
+            <div class="w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-slate-100 overflow-hidden my-8">
+                <!--Header modal detalles-->
+                <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4 bg-slate-50">
+                    <div class="flex items-center gap-3">
+                        <h3 class="text-base font-bold text-slate-800">
+                            Habitación #{{ selectedRoom.room_number }} · {{ selectedRoom.type }}
+                        </h3>
+                        <span
+                            class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize"
+                            :class="getStatusBadge(selectedRoom.status)"
+                        >
+                            {{ selectedRoom.status }}
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        @click="closeDetailModal"
+                        class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 transition-colors"
+                        aria-label="Cerrar detalles"
+                    >
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+
+                <!--Contenido modal detalles-->
+                <div class="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+                    <!--Imagenes-->
+                    <div>
+                        <div class="aspect-video w-full rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center">
+                            <img
+                                v-if="selectedDetailImage"
+                                :src="getImageUrl(selectedDetailImage)"
+                                :alt="`Foto habitación ${selectedRoom.room_number}`"
+                                class="h-full w-full object-cover"
+                            />
+                            <div v-else class="flex flex-col items-center justify-center text-slate-400 gap-2">
+                                <i class="fa-solid fa-bed text-4xl"></i>
+                                <span class="text-xs">Sin fotografías registradas</span>
+                            </div>
+                        </div>
+                        <div
+                            v-if="selectedRoom.images && selectedRoom.images.length > 1"
+                            class="grid grid-cols-4 sm:grid-cols-5 gap-2.5 mt-3"
+                        >
+                            <button
+                                v-for="(imgUrl, idx) in selectedRoom.images"
+                                :key="idx"
+                                type="button"
+                                @click="selectedDetailImage = imgUrl"
+                                class="aspect-video rounded-lg border-2 overflow-hidden bg-slate-100 transition-all"
+                                :class="
+                                    selectedDetailImage === imgUrl
+                                        ? 'border-sky-600 ring-2 ring-sky-200'
+                                        : 'border-slate-200 opacity-75 hover:opacity-100'
+                                "
+                            >
+                                <img
+                                    :src="getImageUrl(imgUrl)"
+                                    :alt="`Miniatura ${idx + 1}`"
+                                    class="h-full w-full object-cover"
+                                />
+                            </button>
+                        </div>
+                    </div>
+
+                    <!--Resumen clave-->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div class="rounded-xl bg-slate-50 border border-slate-100 p-3">
+                            <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Número</p>
+                            <p class="text-sm font-bold text-slate-800 mt-1">#{{ selectedRoom.room_number }}</p>
+                        </div>
+                        <div class="rounded-xl bg-slate-50 border border-slate-100 p-3">
+                            <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Tipo</p>
+                            <p class="text-sm font-bold text-slate-800 mt-1">{{ selectedRoom.type }}</p>
+                        </div>
+                        <div class="rounded-xl bg-slate-50 border border-slate-100 p-3">
+                            <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Precio / noche</p>
+                            <p class="text-sm font-bold text-sky-700 mt-1">{{ formatCurrency(selectedRoom.price_per_night) }}</p>
+                        </div>
+                        <div class="rounded-xl bg-slate-50 border border-slate-100 p-3">
+                            <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Capacidad</p>
+                            <p class="text-sm font-bold text-slate-800 mt-1">
+                                <i class="fa-solid fa-user-group text-xs text-slate-400 mr-1"></i>
+                                {{ selectedRoom.capacity }} {{ selectedRoom.capacity === 1 ? "persona" : "personas" }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <!--Descripcion completa-->
+                    <div>
+                        <h4 class="text-xs font-bold uppercase tracking-wide text-slate-700 mb-1.5">
+                            Descripción completa
+                        </h4>
+                        <p class="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                            {{ selectedRoom.description || "Sin descripción registrada." }}
+                        </p>
+                    </div>
+
+                    <!--Amenidades-->
+                    <div>
+                        <h4 class="text-xs font-bold uppercase tracking-wide text-slate-700 mb-2">
+                            Amenidades
+                        </h4>
+                        <div
+                            v-if="selectedRoom.amenities && selectedRoom.amenities.length > 0"
+                            class="flex flex-wrap gap-2"
+                        >
+                            <span
+                                v-for="(item, idx) in selectedRoom.amenities"
+                                :key="idx"
+                                class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 border border-sky-200 px-3 py-1 text-xs font-medium text-sky-700"
+                            >
+                                <i class="fa-solid fa-check text-[10px]"></i>
+                                <span>{{ item }}</span>
+                            </span>
+                        </div>
+                        <p v-else class="text-xs text-slate-400">
+                            No hay amenidades registradas para esta habitación.
+                        </p>
+                    </div>
+
+                    <!--Pie del modal-->
+                    <div class="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
+                        <button
+                            type="button"
+                            @click="closeDetailModal"
+                            class="rounded-lg bg-sky-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 transition-colors"
+                        >
+                            Cerrar
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
