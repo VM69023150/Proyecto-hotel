@@ -1,11 +1,18 @@
 <script setup>
-import { ref } from "vue";
+import { ref, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router"
 import { login, getUserProfile } from "../../services/authService";
 import PasswordInput from "../../components/form/PasswordInput.vue"; 
-import logo from "../../assets/img/login-logo.jpg"
+import { useSiteConfig } from "../../composables/useSiteConfig";
+
+const { logoUrl, hotelName, handleLogoError, loadSiteConfig } = useSiteConfig();
+
+onMounted(() => {
+    loadSiteConfig();
+});
 
 
+const route = useRoute();
 const router = useRouter();
 
 
@@ -41,10 +48,16 @@ const handleLogin = async () => {
         });
         const user = await getUserProfile();
 
-        if (user?.role === "Admin") {
-            router.push("/admin")
+        const redirectPath = typeof route.query.redirect === "string" && route.query.redirect.startsWith("/")
+            ? route.query.redirect
+            : null;
+
+        if (redirectPath) {
+            router.push(redirectPath);
+        } else if (user?.role === "Admin") {
+            router.push("/admin");
         } else {
-            router.push("/")
+            router.push("/");
         }
     } catch (error) {
         errorMessage.value = 
@@ -64,7 +77,7 @@ const handleLogin = async () => {
     <div class="bg-white rounded-2xl shadow-xl border border-slate-100 p-6 sm:p-8">
         <!--aquí va el logo-->
         <div class="flex justify-center mb-5">
-            <img :src="logo" alt="Logo ADSO" class="h-24 w-auto object-contain" />
+            <img :src="logoUrl" :alt="hotelName" @error="handleLogoError" class="h-24 w-auto object-contain rounded-lg" />
         </div>
         <h2 class="text-2xl font-bold text-center text-slate-800 mb-1">
             Ingresa a tu cuenta

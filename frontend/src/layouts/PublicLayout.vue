@@ -1,10 +1,47 @@
 <script setup>
-import {ref, onMounted, computed} from 'vue';
-import { fetchConfig } from '../services/configService'
+import {ref, onMounted, computed, watch} from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { getUserProfile, logout } from '../services/authService';
+import { useSiteConfig } from '../composables/useSiteConfig';
 
-const site = ref({});
+const route = useRoute();
+const router = useRouter();
+const { siteConfig: site, logoUrl, handleLogoError, loadSiteConfig } = useSiteConfig();
+
 const isLoading = ref(true);
 const mobileMenuOpen = ref(false);
+const userMenuOpen = ref(false);
+const currentUser = ref(null);
+
+const displayUserName = computed(() => {
+    if (!currentUser.value) return '';
+    const fullName = `${currentUser.value.names || ''} ${currentUser.value.surname || ''}`.trim();
+    return fullName || currentUser.value.email;
+});
+
+const loadCurrentUser = async () => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+        currentUser.value = null;
+        return;
+    }
+    try {
+        currentUser.value = await getUserProfile();
+    } catch {
+        logout();
+        currentUser.value = null;
+    }
+};
+
+const handleLogout = () => {
+    logout();
+    currentUser.value = null;
+    userMenuOpen.value = false;
+    mobileMenuOpen.value = false;
+    if (route.path === '/my-reservations') {
+        router.push('/');
+    }
+};
 
 const base = import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000';
 
@@ -20,6 +57,19 @@ const menuItems = computed(() => {
     ];
 });
 
+const isNavActive = (path) => {
+    if (!path) return false;
+    if (path === '/') return route.path === '/';
+    return route.path === path || route.path.startsWith(`${path}/`);
+};
+
+const normalizeExternalUrl = (url = '') => {
+    const trimmed = String(url).trim();
+    if (!trimmed) return '';
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    return `https://${trimmed}`;
+};
+
 const resolveSocialIcon = (icon) => {
     if(!icon) return 'fa-solid fa-globe';
     if(icon.startsWith('fa-')) return icon;
@@ -31,16 +81,47 @@ const resolveSocialIcon = (icon) => {
         'bi-youtube': 'fa-brands fa-youtube',
     };
     return map[icon] || 'fa-solid fa-globe';
-}
+};
+
+const socialLinks = computed(() => {
+    const items = [];
+    const seen = new Set();
+
+    const addItem = (name, rawUrl, icon) => {
+        const url = normalizeExternalUrl(rawUrl);
+        if (!url || seen.has(url.toLowerCase())) return;
+        seen.add(url.toLowerCase());
+        items.push({ name: name || 'Red social', url, icon: resolveSocialIcon(icon) });
+    };
+
+    if (Array.isArray(site.value?.social_networks)) {
+        for (const social of site.value.social_networks) {
+            if (social?.url) {
+                addItem(social.name, social.url, social.icon);
+            }
+        }
+    }
+    if (site.value?.facebook_url) {
+        addItem('Facebook', site.value.facebook_url, 'fa-brands fa-facebook-f');
+    }
+    if (site.value?.instagram_url) {
+        addItem('Instagram', site.value.instagram_url, 'fa-brands fa-instagram');
+    }
+    return items;
+});
 
 onMounted(async () => {
     try {
-        site.value = await fetchConfig();
-    } catch (error) {
-        console.log('Error al cargar configuracion global:', error);
+        await loadSiteConfig(true);
     } finally{
         isLoading.value = false;
     }
+    await loadCurrentUser();
+});
+
+watch(() => route.fullPath, () => {
+    userMenuOpen.value = false;
+    loadCurrentUser();
 });
 </script>
 
@@ -57,17 +138,11 @@ onMounted(async () => {
             @click="mobileMenuOpen = false"
           >
             <img
-              v-if="site.logo_url"
-              :src="`${base}${site.logo_url}`"
-              alt="Logo"
+              :src="logoUrl"
+              :alt="site.hotel_name || 'Logo'"
+              @error="handleLogoError"
               class="h-10 w-10 object-contain rounded"
             />
-            <div
-              v-else
-              class="h-10 w-10 rounded bg-sky-600 flex items-center justify-center text-white font-bold"
-            >
-              <i class="fa-solid fa-hotel"></i>
-            </div>
             <span class="font-bold text-lg tracking-wide">
               {{ site.hotel_name || 'Cargando...' }}
             </span>
@@ -80,14 +155,84 @@ onMounted(async () => {
               v-for="item in menuItems"
               :key="item.path"
               :to="item.path"
-              class="text-sm font-medium text-slate-300 hover:text-white transition-colors py-1"
-              exact-active-class="!text-white font-semibold border-b-2 border-sky-400"
+              class="text-sm font-medium transition-colors py-1 border-b-2"
+              :class="
+                isNavActive(item.path)
+                  ? 'text-white font-semibold border-sky-400'
+                  : 'text-slate-300 border-transparent hover:text-white hover:border-slate-600'
+              "
             >
               {{ item.title }}
             </router-link>
 
 
+            <!-- Usuario autenticado o botón Ingresar (Desktop) -->
+            <div v-if="currentUser" class="relative ml-2">
+              <button
+                type="button"
+                @click="userMenuOpen = !userMenuOpen"
+                class="inline-flex items-center gap-2.5 px-3.5 py-1.5 text-sm font-medium text-white bg-sky-600/20 border border-sky-500/40 rounded-lg hover:bg-sky-600/35 transition-colors"
+              >
+                <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+                <i class="fa-solid fa-circle-user text-sky-300"></i>
+                <span class="max-w-[160px] truncate">{{ displayUserName }}</span>
+                <i
+                  class="fa-solid fa-chevron-down text-[10px] text-slate-300 transition-transform duration-200"
+                  :class="{ 'rotate-180': userMenuOpen }"
+                ></i>
+              </button>
+
+              <div
+                v-if="userMenuOpen"
+                @click="userMenuOpen = false"
+                class="fixed inset-0 z-20"
+              ></div>
+
+              <div
+                v-if="userMenuOpen"
+                class="absolute right-0 mt-2 w-60 rounded-xl bg-white text-slate-800 shadow-xl border border-slate-100 py-2 z-30"
+              >
+                <div class="px-4 py-2.5 border-b border-slate-100">
+                  <p class="text-sm font-semibold text-slate-800 truncate">{{ displayUserName }}</p>
+                  <p class="text-xs text-slate-500 truncate">{{ currentUser.email }}</p>
+                </div>
+
+                <div class="py-1">
+                  <router-link
+                    to="/my-reservations"
+                    @click="userMenuOpen = false"
+                    class="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-sky-600 transition-colors"
+                  >
+                    <i class="fa-solid fa-calendar-check w-4 text-center text-sky-600"></i>
+                    <span>Mis reservas</span>
+                  </router-link>
+
+                  <router-link
+                    v-if="currentUser.role === 'Admin'"
+                    to="/admin"
+                    @click="userMenuOpen = false"
+                    class="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-sky-600 transition-colors"
+                  >
+                    <i class="fa-solid fa-gauge-high w-4 text-center text-sky-600"></i>
+                    <span>Panel Admin</span>
+                  </router-link>
+                </div>
+
+                <div class="px-3 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    @click="handleLogout"
+                    class="w-full flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-600 hover:text-white transition-colors"
+                  >
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span>Cerrar sesión</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
             <router-link
+              v-else
               to="/login"
               class="ml-2 inline-flex items-center gap-2 px-4 py-1.5 text-sm font-medium text-white border border-slate-500 rounded-lg hover:bg-sky-600 hover:border-sky-600 transition-colors"
             >
@@ -118,15 +263,51 @@ onMounted(async () => {
             :key="item.path"
             :to="item.path"
             @click="mobileMenuOpen = false"
-            class="block px-3 py-2 rounded-md text-base font-medium text-slate-300 hover:text-white hover:bg-slate-800"
-            exact-active-class="bg-slate-800 !text-white font-semibold"
+            class="block px-3 py-2 rounded-md text-base font-medium transition-colors"
+            :class="
+              isNavActive(item.path)
+                ? 'bg-slate-800 text-white font-semibold border-l-2 border-sky-400'
+                : 'text-slate-300 hover:text-white hover:bg-slate-800'
+            "
           >
             {{ item.title }}
           </router-link>
 
 
-          <div class="pt-2 px-3">
+          <div class="pt-2 px-3 space-y-2 border-t border-slate-800">
+            <template v-if="currentUser">
+              <div class="flex items-center gap-2.5 px-2 py-1 text-sm text-slate-200">
+                <span class="h-2 w-2 rounded-full bg-emerald-400 shrink-0"></span>
+                <span class="font-semibold truncate">{{ displayUserName }}</span>
+              </div>
+              <router-link
+                to="/my-reservations"
+                @click="mobileMenuOpen = false"
+                class="flex items-center justify-center gap-2 w-full px-4 py-2 text-sm font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-700 transition-colors"
+              >
+                <i class="fa-solid fa-calendar-check"></i>
+                <span>Mis reservas</span>
+              </router-link>
+              <router-link
+                v-if="currentUser.role === 'Admin'"
+                to="/admin"
+                @click="mobileMenuOpen = false"
+                class="flex items-center justify-center gap-2 w-full px-4 py-2 text-sm font-medium text-white bg-sky-600 rounded-lg hover:bg-sky-500 transition-colors"
+              >
+                <i class="fa-solid fa-gauge-high"></i>
+                <span>Panel Admin</span>
+              </router-link>
+              <button
+                type="button"
+                @click="handleLogout"
+                class="flex items-center justify-center gap-2 w-full px-4 py-2 text-sm font-medium text-red-200 bg-red-600/20 border border-red-500/40 rounded-lg hover:bg-red-600 hover:text-white transition-colors"
+              >
+                <i class="fa-solid fa-right-from-bracket"></i>
+                <span>Cerrar sesión</span>
+              </button>
+            </template>
             <router-link
+              v-else
               to="/login"
               @click="mobileMenuOpen = false"
               class="flex items-center justify-center gap-2 w-full px-4 py-2 text-sm font-medium text-white bg-sky-600 rounded-lg hover:bg-sky-500 transition-colors"
@@ -147,7 +328,7 @@ onMounted(async () => {
 
 
     <!-- FOOTER -->
-    <footer class="bg-slate-900 text-slate-300 pt-12 pb-6 mt-12">
+    <footer id="contacto-footer" class="bg-slate-900 text-slate-300 pt-12 pb-6 mt-12">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="grid grid-cols-1 md:grid-cols-12 gap-8">
           <!-- Columna 1: Información del Hotel -->
@@ -164,17 +345,18 @@ onMounted(async () => {
 
 
             <!-- Redes Sociales -->
-            <div v-if="site.social_networks?.length" class="flex items-center gap-4 mt-4">
+            <div v-if="socialLinks.length" class="flex flex-wrap items-center gap-3 mt-4">
               <a
-                v-for="social in site.social_networks"
-                :key="social.name"
+                v-for="social in socialLinks"
+                :key="social.url"
                 :href="social.url"
                 target="_blank"
                 rel="noopener noreferrer"
+                :title="social.name"
                 :aria-label="social.name"
                 class="w-9 h-9 rounded-full bg-slate-800 flex items-center justify-center text-slate-200 hover:bg-sky-600 hover:text-white transition-colors"
               >
-                <i :class="resolveSocialIcon(social.icon)"></i>
+                <i :class="social.icon"></i>
               </a>
             </div>
           </div>

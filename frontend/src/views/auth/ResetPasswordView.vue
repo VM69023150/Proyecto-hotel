@@ -4,7 +4,9 @@ import { useRoute, useRouter } from 'vue-router';
 import Swal from 'sweetalert2';
 import { resetPassword } from '../../services/authService';
 import PasswordInput from '../../components/form/PasswordInput.vue';
-import logo from "../../assets/img/logo.png"
+import { useSiteConfig } from "../../composables/useSiteConfig";
+
+const { logoUrl, hotelName, handleLogoError, loadSiteConfig } = useSiteConfig();
 
 const route = useRoute();
 const router = useRouter();
@@ -16,6 +18,7 @@ const isLoading = ref(false);
 const errorMessage = ref("");
 
 onMounted(()=>{
+    loadSiteConfig();
     token.value = route.query.token || "";
     if (!token.value){
         errorMessage.value = "No se encontro un token de recuperacion valido en el enlace. Solicita uno de nuevo";
@@ -80,7 +83,7 @@ const handleResetPassword = async () =>{
     <div class="bg-white rounded-2xl shadow-xl border border-slate-100 p-6 sm:p-8">
         <!-- Logo -->
         <div class="flex justify-center mb-4">
-            <img :src="logo" alt="Logo ADSO" class="h-20 w-auto object-contain" />
+            <img :src="logoUrl" :alt="hotelName" @error="handleLogoError" class="h-20 w-auto object-contain rounded-lg" />
         </div>
 
 

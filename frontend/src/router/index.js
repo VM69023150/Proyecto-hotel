@@ -24,6 +24,7 @@ const routes = [
             {path: 'gallery', name: 'homegallery', component: GalleryView},
             {path: 'rooms', name: 'rooms', component: RoomsPublicView},
             {path: 'rooms/:room_id', name: 'room-detail', component:RoomDetailView },
+            {path: 'my-reservations', name: 'my-reservations', component: () => import('../views/public/MyReservationsView.vue')},
         ]
     },
     //AUTH

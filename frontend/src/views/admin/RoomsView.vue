@@ -2,6 +2,15 @@
 import { ref, computed, watch, onMounted } from 'vue';
 import Swal from 'sweetalert2';
 import {fetchRooms, createRoom, updateRoom, deleteRoom, uploadRoomsImages} from "../../services/roomService";
+import { getAmenityIcon } from "../../utils/amenityIcons";
+
+const Toast = Swal.mixin({
+    toast: true,
+    position: "top-end",
+    showConfirmButton: false,
+    timer: 2400,
+    timerProgressBar: true,
+});
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL || "http://127.0.0.1:8000";
 const rooms = ref([]);
@@ -9,11 +18,12 @@ const isLoading = ref(false);
 const isSaving = ref(false);
 const isUploading = ref(false);
 
-//filtros
+//filtros y paginacion
 const searchQuery = ref("");
 const statusFilter = ref("");
-const PAGE_SIZE = 6;
-const visibleCount = ref(PAGE_SIZE);
+const pageSize = ref(5);
+const currentPage = ref(1);
+const isUpdatingStatus = ref(false);
 
 //Modal y formulario
 const isModalOpen = ref(false);
@@ -40,11 +50,11 @@ const defaultForm = ()=> ({
 
 const form = ref(defaultForm());
 
-const roomTypes = ["Estandar","Doble","Suite","Suite Presidencial","Familiar","Cabaña"];
+const roomTypes = ["Estándar","Estandar","Doble","Doble Twin","Suite","Suite Ejecutiva","Suite Presidencial","Familiar","Cabaña"];
 const roomStatuses = [
-    {value: "disponible", label: "Disponible", badge: "bg-emerald-100 text-emerald-700 border-emerald-200"},
-    {value: "ocupada", label: "Ocupada", badge: "bg-amber-100 text-amber-700 border-amber-200"},
-    {value: "mantenimiento", label: "Mantenimiento", badge: "bg-rose-100 text-rose-700 border-rose-200"},
+    {value: "disponible", label: "Disponible", badge: "bg-emerald-100 text-emerald-800 border-emerald-200", dot: "bg-emerald-500"},
+    {value: "ocupada", label: "Ocupada", badge: "bg-amber-100 text-amber-800 border-amber-200", dot: "bg-amber-500"},
+    {value: "mantenimiento", label: "Mantenimiento", badge: "bg-rose-100 text-rose-800 border-rose-200", dot: "bg-rose-500"},
 ];
 
 const getStatusBadge = (status) => {
@@ -52,6 +62,13 @@ const getStatusBadge = (status) => {
         roomStatuses.find((s)=> s.value === status)?.badge ||
         "bg-slate-100 text-slate-700 border-slate-200"
     )
+};
+
+const getStatusDot = (status) => {
+    return (
+        roomStatuses.find((s) => s.value === status)?.dot ||
+        "bg-slate-400"
+    );
 };
 
 const getImageUrl = (path) => {
@@ -81,16 +98,30 @@ const filteredRooms = computed(()=>{
     });
 });
 
-const visibleRooms = computed(() => filteredRooms.value.slice(0, visibleCount.value));
-const hasMoreRooms = computed(() => visibleCount.value < filteredRooms.value.length);
-const remainingRooms = computed(() => filteredRooms.value.length - visibleCount.value);
+const totalPages = computed(() =>
+    Math.max(1, Math.ceil(filteredRooms.value.length / pageSize.value))
+);
 
-const loadMoreRooms = () => {
-    visibleCount.value += PAGE_SIZE;
+const paginatedRooms = computed(() => {
+    const start = (currentPage.value - 1) * pageSize.value;
+    return filteredRooms.value.slice(start, start + pageSize.value);
+});
+
+const rangeStart = computed(() => {
+    if (filteredRooms.value.length === 0) return 0;
+    return (currentPage.value - 1) * pageSize.value + 1;
+});
+
+const rangeEnd = computed(() =>
+    Math.min(currentPage.value * pageSize.value, filteredRooms.value.length)
+);
+
+const goToPage = (page) => {
+    currentPage.value = Math.min(Math.max(1, page), totalPages.value);
 };
 
-watch([searchQuery, statusFilter], () => {
-    visibleCount.value = PAGE_SIZE;
+watch([searchQuery, statusFilter, pageSize], () => {
+    currentPage.value = 1;
 });
 
 const loadRooms = async () => {
@@ -151,6 +182,51 @@ const closeDetailModal = () => {
     selectedDetailImage.value = "";
 };
 
+const editFromDetailModal = () => {
+    if (!selectedRoom.value) return;
+    const roomToEdit = selectedRoom.value;
+    closeDetailModal();
+    openEditModal(roomToEdit);
+};
+
+const handleQuickStatusChange = async (room, newStatus) => {
+    if (!room || room.status === newStatus || isUpdatingStatus.value) return;
+    isUpdatingStatus.value = true;
+    try {
+        const updated = await updateRoom(room.id, { status: newStatus });
+        const idx = rooms.value.findIndex((r) => r.id === room.id);
+        if (idx !== -1) {
+            rooms.value[idx] = { ...rooms.value[idx], ...updated, status: newStatus };
+        }
+        if (selectedRoom.value && selectedRoom.value.id === room.id) {
+            selectedRoom.value = { ...selectedRoom.value, ...updated, status: newStatus };
+        }
+        const label = roomStatuses.find((s) => s.value === newStatus)?.label || newStatus;
+        Toast.fire({
+            icon: "success",
+            title: `Habitación #${room.room_number} cambiada a ${label}`,
+        });
+    } catch (error) {
+        Swal.fire({
+            icon: "error",
+            title: "Error al cambiar estado",
+            text: error.response?.data?.detail || "No se pudo actualizar el estado de la habitación.",
+            confirmButtonColor: "#0284c7",
+        });
+    } finally {
+        isUpdatingStatus.value = false;
+    }
+};
+
+const deleteFromDetailModal = async () => {
+    if (!selectedRoom.value) return;
+    const roomToDelete = selectedRoom.value;
+    const deleted = await handleDeleteRoom(roomToDelete);
+    if (deleted) {
+        closeDetailModal();
+    }
+};
+
 const addAmenity = () => {
     const val = newAmenity.value.trim();
     if (!val) return;
@@ -205,7 +281,7 @@ const handleSaveRoom = async () => {
             icon:"warning",
             title: "Campos incompletos",
             text: "Ingrese un numero de habitacion valido.",
-            confirmButtonColor: "#024c7"
+            confirmButtonColor: "#0284c7"
         });
         return;
     }
@@ -213,8 +289,8 @@ const handleSaveRoom = async () => {
         Swal.fire({
             icon:"warning",
             title: "Campos incompletos",
-            text: "Ingrese un prico mayor a cero(0).",
-            confirmButtonColor: "#024c7"
+            text: "Ingrese un precio mayor a cero (0).",
+            confirmButtonColor: "#0284c7"
         });
         return;
     }
@@ -233,21 +309,15 @@ const handleSaveRoom = async () => {
     try {
         if(isEditing.value){
             await updateRoom(currentRoomId.value, payload);
-            await Swal.fire({
+            Toast.fire({
                 icon: "success",
-                title: "Habitacion Actualizada",
-                text: `La habitacion #${payload.room_number} se actualizo correctamente`,
-                timer: 1600,
-                showConfirmButton: false
+                title: `Habitación #${payload.room_number} actualizada correctamente`,
             });
         } else {
             await createRoom(payload);
-            await Swal.fire({
+            Toast.fire({
                 icon: "success",
-                title: "Habitacion creada",
-                text: `La habitacion #${payload.room_number} ha sido creada correctamente`,
-                timer: 1600,
-                showConfirmButton:false
+                title: `Habitación #${payload.room_number} creada correctamente`,
             });
         }
         isModalOpen.value = false;
@@ -257,7 +327,7 @@ const handleSaveRoom = async () => {
             icon:"error",
             title:"No se pudo guardar la informacion",
             text: error.response?.data?.detail || "Ocurrio un error al guardar la habitacion",
-            confirmButtonColor: "#024c7"
+            confirmButtonColor: "#0284c7"
         });
     } finally {
         isSaving.value = false;
@@ -267,33 +337,35 @@ const handleSaveRoom = async () => {
 const handleDeleteRoom = async (room) => {
     const result = await Swal.fire({
         icon: "warning",
-        title: `Eliminar Habitacion #${room.room_number}?`,
+        title: `¿Eliminar Habitación #${room.room_number}?`,
         text: "Esta seguro que desea eliminar la habitacion, esta accion no se puede deshacer",
         showCancelButton: true,
         cancelButtonColor: "#64748b",
         cancelButtonText: "Cancelar",
         confirmButtonText: "Si, eliminar",
-        confirmButtonColor: "dc2626"
+        confirmButtonColor: "#dc2626"
     });
-    if (!result.isConfirmed) return;
+    if (!result.isConfirmed) return false;
 
     try {
         await deleteRoom(room.id);
         rooms.value = rooms.value.filter((r)=>r.id !== room.id);
-        Swal.fire({
+        if (currentPage.value > totalPages.value) {
+            currentPage.value = totalPages.value;
+        }
+        Toast.fire({
             icon:"success",
-            title: "Eliminada",
-            text: "La habitacion fue eliminada correctamente",
-            timer: 1500,
-            showConfirmButton: false
+            title: `Habitación #${room.room_number} eliminada`,
         });
+        return true;
     } catch (error) {
         Swal.fire({
             icon:"error",
             title:"Error al eliminar",
             text: error.response?.data?.detail || "No se pudo eliminar la habitacion",
-            confirmButtonColor: "#024c7"
+            confirmButtonColor: "#0284c7"
         });
+        return false;
     }
 }
 
@@ -328,7 +400,7 @@ onMounted(()=>{
                 <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
                 <input 
                     v-model="searchQuery"
-                    placeholder="Buscar por numero, tipo o descripcion"
+                    placeholder="Buscar número o tipo..."
                     class="w-full rounded-lg border border-slate-300 pl-10 pr-5 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
                 />
             </div>
@@ -360,9 +432,76 @@ onMounted(()=>{
             <h3>No hay habitaciones para mostrar</h3>
             <p>Crea una nueva habitacion o ajusta los filtros de busqueda</p>
         </div>
-        <!--Tabla de habitaciones-->
+        <!--Listado de habitaciones (tarjetas movil + tabla escritorio)-->
         <div v-else class="overflow-hidden rounded-2xl bg-white border border-slate-100 shadow-sm">
-            <div class="overflow-x-auto">
+            <!--Tarjetas Movil-->
+            <div class="md:hidden divide-y divide-slate-100">
+                <div
+                    v-for="room in paginatedRooms"
+                    :key="`mob-${room.id}`"
+                    class="p-3.5 space-y-2.5"
+                >
+                    <div class="flex items-start gap-3">
+                        <div class="h-14 w-16 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                            <img
+                                v-if="room.images && room.images.length > 0"
+                                :src="getImageUrl(room.images[0])"
+                                alt="Foto Habitacion"
+                                class="h-full w-full object-cover"
+                            />
+                            <i v-else class="fa-solid fa-bed text-slate-400"></i>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-start justify-between gap-2">
+                                <p class="font-bold text-slate-800 text-sm truncate">
+                                    #{{ room.room_number }} · {{ room.type }}
+                                </p>
+                                <span
+                                    class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold capitalize shrink-0"
+                                    :class="getStatusBadge(room.status)"
+                                >
+                                    <span class="h-1.5 w-1.5 rounded-full" :class="getStatusDot(room.status)"></span>
+                                    <span>{{ room.status }}</span>
+                                </span>
+                            </div>
+                            <div class="mt-1 flex items-center justify-between text-xs text-slate-600">
+                                <span class="font-bold text-sky-700">{{ formatCurrency(room.price_per_night) }}/noche</span>
+                                <span><i class="fa-solid fa-user-group text-slate-400 mr-1"></i>{{ room.capacity }} pers.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 pt-1">
+                        <button
+                            type="button"
+                            @click="openDetailModal(room)"
+                            class="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-700 hover:text-white transition-colors"
+                        >
+                            <i class="fa-solid fa-eye"></i>
+                            <span>Ver</span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="openEditModal(room)"
+                            class="inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-600 hover:text-white transition-colors"
+                        >
+                            <i class="fa-solid fa-pen-to-square"></i>
+                            <span>Editar</span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="handleDeleteRoom(room)"
+                            class="inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-600 hover:text-white transition-colors"
+                        >
+                            <i class="fa-solid fa-trash-can"></i>
+                            <span>Borrar</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!--Tabla Escritorio-->
+            <div class="hidden md:block overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr>
@@ -376,9 +515,9 @@ onMounted(()=>{
                     </thead>
                     <tbody class="divide-y divide-slate-100 text-sm">
                         <tr
-                            v-for="room in visibleRooms"
+                            v-for="room in paginatedRooms"
                             :key="room.id"
-                            class="hover:bh-slate-50/80 transition-colors"
+                            class="hover:bg-slate-50/80 transition-colors"
                         >
                             <!--Foto + numero-->
                             <td class="py-3 px-4">
@@ -416,10 +555,11 @@ onMounted(()=>{
                             <!--Estado-->
                             <td class="py-3 px-4">
                                 <span
-                                    class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize"
+                                    class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize"
                                     :class="getStatusBadge(room.status)"
                                 >
-                                    {{ room.status }}
+                                    <span class="h-1.5 w-1.5 rounded-full" :class="getStatusDot(room.status)"></span>
+                                    <span>{{ room.status }}</span>
                                 </span>
                             </td>
                             <!--acciones-->
@@ -454,20 +594,58 @@ onMounted(()=>{
                     </tbody>
                 </table>
             </div>
-            <!--Pie de tabla y boton Cargar mas-->
+            <!--Pie de tabla y paginacion-->
             <div class="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-3.5">
-                <p class="text-xs font-medium text-slate-500">
-                    Mostrando <span class="font-semibold text-slate-700">{{ visibleRooms.length }}</span> de <span class="font-semibold text-slate-700">{{ filteredRooms.length }}</span> habitaciones
-                </p>
-                <button
-                    v-if="hasMoreRooms"
-                    type="button"
-                    @click="loadMoreRooms"
-                    class="inline-flex items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-600 hover:text-white transition-colors"
-                >
-                    <i class="fa-solid fa-chevron-down text-[10px]"></i>
-                    <span>Cargar más ({{ remainingRooms }} {{ remainingRooms === 1 ? "restante" : "restantes" }})</span>
-                </button>
+                <div class="flex items-center gap-3 text-xs font-medium text-slate-500">
+                    <span>
+                        Mostrando <span class="font-semibold text-slate-700">{{ rangeStart }}–{{ rangeEnd }}</span> de <span class="font-semibold text-slate-700">{{ filteredRooms.length }}</span> habitaciones
+                    </span>
+                    <span class="text-slate-300">|</span>
+                    <label class="inline-flex items-center gap-1.5">
+                        <span>Por página:</span>
+                        <select
+                            v-model.number="pageSize"
+                            class="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none"
+                        >
+                            <option :value="5">5</option>
+                            <option :value="10">10</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button
+                        type="button"
+                        @click="goToPage(currentPage - 1)"
+                        :disabled="currentPage === 1"
+                        class="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                    >
+                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                        <span>Anterior</span>
+                    </button>
+                    <button
+                        v-for="page in totalPages"
+                        :key="page"
+                        type="button"
+                        @click="goToPage(page)"
+                        class="h-7 min-w-7 rounded-lg px-2 text-xs font-semibold transition-colors"
+                        :class="
+                            page === currentPage
+                                ? 'bg-sky-600 text-white shadow-xs'
+                                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                        "
+                    >
+                        {{ page }}
+                    </button>
+                    <button
+                        type="button"
+                        @click="goToPage(currentPage + 1)"
+                        :disabled="currentPage === totalPages"
+                        class="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                    >
+                        <span>Siguiente</span>
+                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </button>
+                </div>
             </div>
         </div>
         <!--modal crear/editar habitaciones-->
@@ -801,9 +979,9 @@ onMounted(()=>{
                             <span
                                 v-for="(item, idx) in selectedRoom.amenities"
                                 :key="idx"
-                                class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 border border-sky-200 px-3 py-1 text-xs font-medium text-sky-700"
+                                class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 border border-sky-200 px-3 py-1 text-xs font-medium text-sky-800"
                             >
-                                <i class="fa-solid fa-check text-[10px]"></i>
+                                <i :class="getAmenityIcon(item)" class="text-[11px] text-sky-600"></i>
                                 <span>{{ item }}</span>
                             </span>
                         </div>
@@ -812,15 +990,66 @@ onMounted(()=>{
                         </p>
                     </div>
 
-                    <!--Pie del modal-->
-                    <div class="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
+                    <!--Cambio rapido de estado-->
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <h4 class="text-xs font-bold uppercase tracking-wide text-slate-700">
+                                    Cambiar estado rápidamente
+                                </h4>
+                                <p class="text-xs text-slate-500 mt-0.5">
+                                    Actualiza la disponibilidad de la habitación al instante.
+                                </p>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <button
+                                    v-for="st in roomStatuses"
+                                    :key="st.value"
+                                    type="button"
+                                    :disabled="isUpdatingStatus || selectedRoom.status === st.value"
+                                    @click="handleQuickStatusChange(selectedRoom, st.value)"
+                                    class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all disabled:cursor-default"
+                                    :class="
+                                        selectedRoom.status === st.value
+                                            ? `${st.badge} ring-2 ring-offset-1 ring-slate-300`
+                                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                                    "
+                                >
+                                    <span class="h-1.5 w-1.5 rounded-full" :class="st.dot"></span>
+                                    <span>{{ st.label }}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!--Pie del modal con acciones directas-->
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
                         <button
                             type="button"
-                            @click="closeDetailModal"
-                            class="rounded-lg bg-sky-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 transition-colors"
+                            @click="deleteFromDetailModal"
+                            class="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-600 hover:text-white transition-colors"
                         >
-                            Cerrar
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                            <span>Eliminar</span>
                         </button>
+
+                        <div class="flex items-center gap-2.5">
+                            <button
+                                type="button"
+                                @click="editFromDetailModal"
+                                class="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 transition-colors"
+                            >
+                                <i class="fa-solid fa-pen-to-square text-xs"></i>
+                                <span>Editar habitación</span>
+                            </button>
+                            <button
+                                type="button"
+                                @click="closeDetailModal"
+                                class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                            >
+                                Cerrar
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>

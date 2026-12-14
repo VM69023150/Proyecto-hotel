@@ -1,10 +1,16 @@
 <script setup>
-import {ref, computed} from 'vue';
+import {ref, computed, onMounted} from 'vue';
 import { useRouter } from 'vue-router';
 import Swal from 'sweetalert2';
 import { register } from '../../services/authService.js';
 import PasswordImput from '../../components/form/PasswordInput.vue';
-import logo from "../../assets/img/logo.png"
+import { useSiteConfig } from "../../composables/useSiteConfig";
+
+const { logoUrl, hotelName, handleLogoError, loadSiteConfig } = useSiteConfig();
+
+onMounted(() => {
+    loadSiteConfig();
+});
 
 
 const router = useRouter();
@@ -79,7 +85,7 @@ const handleRegister = async ()=>{
 <template>
     <div class="bg-white rounded-2xl shadow-xl border border-slate-100 p-6 sm:p-8">
         <div class="flex justify-center mb-4">
-            <img :src="logo" alt="Logo ADSO" class="h-20 w-auto object-contain"/>
+            <img :src="logoUrl" :alt="hotelName" @error="handleLogoError" class="h-20 w-auto object-contain rounded-lg"/>
         </div>
         <h2 class="text-2x1 text-center font-bold text-sky-600 mb-1">
             Crear cuenta

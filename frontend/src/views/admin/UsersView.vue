@@ -222,7 +222,7 @@ onMounted(loadUsers);
         <input
           v-model="searchQuery"
           type="text"
-          placeholder="Buscar por nombre, correo o documento..."
+          placeholder="Buscar nombre o correo..."
           class="w-full rounded-lg border border-slate-300 pl-10 pr-4 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
         />
       </div>
@@ -254,9 +254,73 @@ onMounted(loadUsers);
       <p class="text-sm text-slate-500 mt-1">Crea un nuevo usuario o ajusta los filtros.</p>
     </div>
 
-    <!-- Tabla -->
+    <!-- Listado responsive: tarjetas móvil + tabla escritorio -->
     <div v-else class="overflow-hidden rounded-2xl bg-white border border-slate-100 shadow-sm">
-      <div class="overflow-x-auto">
+      <!-- Tarjetas Móvil -->
+      <div class="md:hidden divide-y divide-slate-100">
+        <div
+          v-for="user in filteredUsers"
+          :key="`mob-${user.id}`"
+          class="p-4 space-y-2.5"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-bold text-slate-800 truncate">
+                {{ `${user.names || ""} ${user.surname || ""}`.trim() || "Sin nombre" }}
+              </p>
+              <p class="text-xs text-slate-500 truncate">{{ user.email }}</p>
+            </div>
+            <span
+              class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold shrink-0"
+              :class="
+                user.role === 'Admin'
+                  ? 'bg-sky-50 text-sky-700 border-sky-200'
+                  : 'bg-slate-100 text-slate-700 border-slate-200'
+              "
+            >
+              {{ user.role }}
+            </span>
+          </div>
+
+          <div class="flex items-center justify-between text-xs text-slate-600">
+            <span>
+              {{ user.document_number ? `${user.document_type || "Doc"} ${user.document_number}` : "Sin documento" }}
+            </span>
+            <span
+              class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+              :class="
+                user.disabled
+                  ? 'bg-rose-100 text-rose-700 border-rose-200'
+                  : 'bg-emerald-100 text-emerald-700 border-emerald-200'
+              "
+            >
+              {{ user.disabled ? "Inactivo" : "Activo" }}
+            </span>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              @click="openEditModal(user)"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-600 hover:text-white transition-colors"
+            >
+              <i class="fa-solid fa-pen-to-square"></i>
+              <span>Editar</span>
+            </button>
+            <button
+              type="button"
+              @click="handleDeleteUser(user)"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-600 hover:text-white transition-colors"
+            >
+              <i class="fa-solid fa-trash-can"></i>
+              <span>Eliminar</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabla Escritorio -->
+      <div class="hidden md:block overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-100">
             <tr>

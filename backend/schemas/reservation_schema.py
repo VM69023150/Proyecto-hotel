@@ -20,6 +20,16 @@ class ReservationCreate(ReservationBase):
     total_price: Optional[Decimal] = None
 
 
+class GuestReservationCreate(BaseModel):
+    room_id: int
+    guest_name: Optional[str] = Field(None, max_length=150)
+    guest_phone: Optional[str] = Field("", max_length=50)
+    check_in: date
+    check_out: date
+    guests_count: int = Field(1, ge=1)
+    notes: Optional[str] = ""
+
+
 class ReservationUpdate(BaseModel):
     room_id: Optional[int] = None
     guest_name: Optional[str] = Field(None, min_length=2, max_length=150)

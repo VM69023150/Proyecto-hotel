@@ -3,6 +3,9 @@ import { ref, computed, onMounted } from 'vue';
 import Swal from 'sweetalert2';
 import { fetchConfig, saveConfig, uploadLogo } from '../../services/configService';
 import defaultLogo from "../../assets/img/logo.png";
+import { useSiteConfig } from "../../composables/useSiteConfig";
+
+const { setSiteConfig } = useSiteConfig();
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL || "http://127.0.0.1:8000";
 
@@ -41,6 +44,7 @@ const loadingConfig = async () => {
     isLoading.value = true;
     try {
         const data = await fetchConfig();
+        setSiteConfig(data);
         form.value = {
             hotel_name: data.hotel_name || "ADSO Hotel",
             nit: data.nit || "",
@@ -94,6 +98,7 @@ const handleLogoChange = async (event)=> {
 
         const updated = await uploadLogo(formData);
         form.value.logo_url = updated.logo_url;
+        setSiteConfig(updated);
 
         Swal.fire({
             icon:"success",
@@ -135,7 +140,8 @@ const handleSubmit = async () => {
     isSaving.value = true;
     try {
         const updated = await saveConfig(form.value);
-        form.value= {...form.value, ...updated}
+        form.value= {...form.value, ...updated};
+        setSiteConfig(updated);
 
         Swal.fire({
             icon: 'success',
@@ -225,7 +231,7 @@ onMounted(()=>{
                 <!--Info config-->
                 <div class="lg:col-span-2 rounded-2xl bg-white border-slate-100 p-6 shadow-sm space-y-4">
                     <h3 class="text-base font-bold text-slate-800 border-b border-slate-100 pb-3">Informacion general y contacto</h3>
-                    <div class="grid grid-cols-2 sm:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-4 sm:items-center">
                         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
                             Nombre del Hotel *
                         </label>
@@ -236,7 +242,7 @@ onMounted(()=>{
                             class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
                         />
                     </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-4 sm:items-center">
                         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
                             NIT / Identificacion Fiscal
                         </label>
@@ -246,7 +252,7 @@ onMounted(()=>{
                             class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
                         />
                     </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-4 sm:items-center">
                         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
                             Telefono
                         </label>
@@ -256,7 +262,7 @@ onMounted(()=>{
                             class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
                         />
                     </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-4 sm:items-center">
                         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
                             Correo Electronico
                         </label>
@@ -267,7 +273,7 @@ onMounted(()=>{
                             class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
                         />
                     </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-4 sm:items-center">
                         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
                             Direccion Fisica
                         </label>
@@ -278,7 +284,7 @@ onMounted(()=>{
                             class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
                         />
                     </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-4 sm:items-center">
                         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
                             Hora Check-In
                         </label>
@@ -289,7 +295,7 @@ onMounted(()=>{
                             class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
                         />
                     </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-4 sm:items-center">
                         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
                             Hora Check-Out
                         </label>
@@ -306,7 +312,7 @@ onMounted(()=>{
             <div class="rounded-b-2xl bg-white border border-slate-100 p-6 shadow-sm space-y-4">
                 <h3 class="text-base font-bold text-slate-800 border-b border-slate-100 pb-3">Ubicacion y redes oficiales</h3>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div class="grid grid-cols-2 sm:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-4 sm:items-center">
                         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
                             URL Facebook
                         </label>
@@ -317,7 +323,7 @@ onMounted(()=>{
                             class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
                         />
                     </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-4 sm:items-center">
                         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
                             URL Instagram
                         </label>
@@ -328,7 +334,7 @@ onMounted(()=>{
                             class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
                         />
                     </div>
-                    <div class="md: col-span-2">
+                    <div class="sm:col-span-2">
                         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
                             Codigo / URL Google Maps Embeb
                         </label>

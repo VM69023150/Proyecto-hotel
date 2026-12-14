@@ -1,15 +1,18 @@
 <script setup>
-    import { ref, onMounted } from 'vue';
-    import { useRouter } from 'vue-router';
+    import { ref, onMounted, watch } from 'vue';
+    import { useRoute, useRouter } from 'vue-router';
     import { getUserProfile, logout } from '../services/authService';
-    import logo from '../assets/img/logo.png'
+    import { useSiteConfig } from '../composables/useSiteConfig';
 
+    const route = useRoute();
     const router = useRouter();
+    const { logoUrl, hotelName, handleLogoError, loadSiteConfig } = useSiteConfig();
 
     const user = ref(null);
     const errorMessage = ref("");
     const isLoading = ref(false);
     const sidebarCollapsed = ref(false);
+    const mobileSidebarOpen = ref(false);
     const userMenuOpen = ref(false);
 
     const menuItems = [
@@ -46,8 +49,17 @@
     ];
 
     const toggleSidebar = () => {
-        sidebarCollapsed.value = !sidebarCollapsed.value;
+        if (window.innerWidth < 768) {
+            mobileSidebarOpen.value = !mobileSidebarOpen.value;
+        } else {
+            sidebarCollapsed.value = !sidebarCollapsed.value;
+        }
     };
+
+    watch(() => route.fullPath, () => {
+        mobileSidebarOpen.value = false;
+        userMenuOpen.value = false;
+    });
 
     const loadProfile = async () => {
         isLoading.value = true;
@@ -76,53 +88,76 @@
 
     onMounted(()=>{
         loadProfile();
+        loadSiteConfig();
     });
 </script>
 <template>
     <!--Contenedor-->
-    <div class="min-h-screen flex bg-slate-100">
-        <!--sidebar-->
+    <div class="min-h-screen flex bg-slate-100 overflow-x-hidden">
+        <!--Overlay movil-->
+        <div
+            v-if="mobileSidebarOpen"
+            @click="mobileSidebarOpen = false"
+            class="fixed inset-0 z-30 bg-slate-900/60 md:hidden"
+        ></div>
+
+        <!--sidebar (drawer en movil, fija colapsable en desktop)-->
         <aside 
-            class="bg-slate-900 text-slate-200 flex flex-col shrink-0 transition-all duration-300"
-            :class="sidebarCollapsed? 'w-[72px]' : 'w-60'"
+            class="fixed inset-y-0 left-0 z-40 bg-slate-900 text-slate-200 flex flex-col shrink-0 transition-all duration-300 w-64 md:static md:translate-x-0"
+            :class="[
+                mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full',
+                sidebarCollapsed ? 'md:w-[72px]' : 'md:w-60'
+            ]"
         >
             <!--Header del sidebar-->
-            <div class="h-16 flex items-center justify-center px-4 border-b border-slate-800">
-                <span
-                    v-if="!sidebarCollapsed"
-                    class="text-base front-bold tracking-wide text-white truncate"
+            <div class="h-16 flex items-center justify-between md:justify-center px-4 border-b border-slate-800">
+                <div
+                    class="flex items-center gap-2.5 text-base font-bold tracking-wide text-white truncate"
+                    :class="sidebarCollapsed ? 'md:hidden' : ''"
                 >
-                    <img :src="logo" alt="Logo ADSO" class="h-11 w-auto object-contain rounded-4xl" />
-                    ADSO Hotel
-                    <span class="text-sky-400">Admin</span>
-                </span>
-                <i v-else class="fa-solid fa-hotel text-xl text-sky-400"></i>
+                    <img :src="logoUrl" :alt="hotelName" @error="handleLogoError" class="h-9 w-9 object-contain rounded-full shrink-0" />
+                    <span class="truncate">{{ hotelName }} <span class="text-sky-400">Admin</span></span>
+                </div>
+                <i
+                    class="fa-solid fa-hotel text-xl text-sky-400 hidden"
+                    :class="sidebarCollapsed ? 'md:inline-block' : ''"
+                ></i>
+                <button
+                    type="button"
+                    @click="mobileSidebarOpen = false"
+                    class="md:hidden rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+                    aria-label="Cerrar menú"
+                >
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
             </div>
             <!--Navegacion-->
-            <nav class="flex-1 py-3 space-y-1 px-2">
+            <nav class="flex-1 py-3 space-y-1 px-2 overflow-y-auto">
                 <RouterLink
                     v-for="item in menuItems"
                     :key="item.path"
                     :to="item.path"
+                    @click="mobileSidebarOpen = false"
                     active-class="bg-sky-600 text-white shadow-sm"
                     class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
-                    :class="sidebarCollapsed ? 'justify-center' : '' "
+                    :class="sidebarCollapsed ? 'md:justify-center' : '' "
                     :title="sidebarCollapsed ? item.label : '' "
                 >
-                    <i :class="item.icon" class="w-5 text-center text-base"></i>
-                    <span v-if="!sidebarCollapsed" class="truncate ">{{ item.label }}</span>
+                    <i :class="item.icon" class="w-5 text-center text-base shrink-0"></i>
+                    <span class="truncate" :class="sidebarCollapsed ? 'md:hidden' : ''">{{ item.label }}</span>
                 </RouterLink>
             </nav>
             <!--ir al sitio publico-->
             <div class="p-2 border-t border-slate-800">
                 <router-link
                     to="/"
+                    @click="mobileSidebarOpen = false"
                     class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-medium text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
-                    :class="sidebarCollapsed ? 'justify-center' : ''"
+                    :class="sidebarCollapsed ? 'md:justify-center' : ''"
                     title="Ver sitio público"
                 >
-                    <i class="fa-solid fa-arrow-up-right-from-square w-5 text-center"></i>
-                    <span v-if="!sidebarCollapsed">Ver sitio público</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square w-5 text-center shrink-0"></i>
+                    <span :class="sidebarCollapsed ? 'md:hidden' : ''">Ver sitio público</span>
                 </router-link>
             </div>
         </aside>

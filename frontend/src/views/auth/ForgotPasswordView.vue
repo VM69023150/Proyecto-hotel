@@ -1,9 +1,15 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import Swal from 'sweetalert2';
 import { forgotPassword } from '../../services/authService';
-import logo from "../../assets/img/logo.png"
+import { useSiteConfig } from "../../composables/useSiteConfig";
+
+const { logoUrl, hotelName, handleLogoError, loadSiteConfig } = useSiteConfig();
+
+onMounted(() => {
+    loadSiteConfig();
+});
 
 
 const router = useRouter();
@@ -40,7 +46,7 @@ const handleForgotPassword = async ()=> {
 <template>
     <div class="bg-white rounded-2xl shadow-xl border border-slate-100 p-6 sm:p-8">
         <div class="flex justify-center mb-4">
-        <img :src="logo" alt="Logo" class="h-20 w-auto object-contain" />
+        <img :src="logoUrl" :alt="hotelName" @error="handleLogoError" class="h-20 w-auto object-contain rounded-lg" />
         </div>
 
 
